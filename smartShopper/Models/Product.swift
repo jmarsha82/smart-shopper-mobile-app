@@ -37,7 +37,10 @@ class Product: Codable {
     /// Returns: If no ingredients then an empty list is returned
     public func getIngredients() -> [String] {
         if var ingredientsText: String = ingredients {
-            if let containsRange = ingredientsText.range(of: ScannerViewController.containsStr) {
+            if let containsRange = ingredientsText.range(
+                of: ScannerViewController.containsStr,
+                options: .caseInsensitive
+            ) {
                 ingredientsText.removeSubrange(containsRange.lowerBound..<ingredientsText.endIndex)
             }
 
@@ -53,32 +56,36 @@ class Product: Codable {
     /// and see if that has information.
     /// Will try to get the ```Contains: ....``` from the ingredients if present is not then ```N/A``` is returned
     public func getAllergens() -> String {
-
         var returnString: String = ScannerViewController.noIngredientsText
 
-        if let allergen: String = self.allergens {
-            if !allergen.isEmpty {
-                returnString = allergen.removeEn()
-            }
+        if let allergen = allergens, !allergen.isEmpty {
+            returnString = allergen.removeEn()
         }
 
-        returnString += allergensFromIngredients ?? ""
+        if let ingredientsAllergens = allergensFromIngredients, !ingredientsAllergens.isEmpty {
+            let cleanedIngredientsAllergens = ingredientsAllergens.removeEn()
+            returnString = returnString == ScannerViewController.noIngredientsText
+                ? cleanedIngredientsAllergens
+                : "\(returnString), \(cleanedIngredientsAllergens)"
+        }
 
         if returnString != ScannerViewController.noIngredientsText {
-            return returnString.removeEn()
+            return returnString
         }
 
-        if let ingredientsText: String = ingredients {
-            if ingredientsText.range(of: ScannerViewController.containsStr) != nil {
-                var subString: String = ""
-                if subString.contains(":") {
-                    subString.remove(at: subString.startIndex)
-                }
-                return subString
-            }
-
+        if let ingredientsText = ingredients,
+           let containsRange = ingredientsText.range(
+            of: ScannerViewController.containsStr,
+            options: .caseInsensitive
+           ) {
+            let containsText = String(ingredientsText[containsRange.upperBound..<ingredientsText.endIndex])
+                .removePeriod()
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .removeEn()
+            return containsText.isEmpty ? ScannerViewController.noIngredientsText : containsText
         }
-        return returnString.removeEn()
+
+        return returnString
     }
 
     /// Will try to get the smallest Image possible stored in the ```SelectedImages```

@@ -11,25 +11,87 @@ import CoreData
 
 class SmartShopperTests: XCTestCase {
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-    }
+    private let decoder = JSONDecoder()
 
     override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+        PersistenceHelper.context.rollback()
     }
 
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+    func testConstructGetUrlBuildsOpenFoodFactsProductEndpoint() throws {
+        let url = try XCTUnwrap(APIManager.constructGetUrl(barcode: "737628064502"))
 
+        XCTAssertEqual(url.absoluteString, "https://us.openfoodfacts.org/api/v0/product/737628064502.json")
     }
 
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
+    func testDoubleRatioAndRoundingUtilities() {
+        XCTAssertEqual(25.0.getRatio(total: 200.0, roundTo: 1), "12.5")
+        XCTAssertEqual(0.0.getRatio(total: 200.0, roundTo: 2), "0")
+        XCTAssertEqual(25.0.getRatio(total: 0.0, roundTo: 2), "0")
+        XCTAssertEqual(3.14159.roundTo(decimalPlaces: 2), "3.14")
+    }
+
+    func testStringCleaningUtilities() {
+        XCTAssertEqual("en:milk".removeEn(), "milk")
+        XCTAssertEqual("contains: milk.".removePeriod(), "contains: milk")
+    }
+
+    func testProductIngredientsRemoveContainsClauseAndTrimValues() throws {
+        let product = try decodeProduct(
+            ingredients: "Tomatoes, Water, Sugar. Contains: Milk, Soy.",
+            allergens: nil,
+            allergensFromIngredients: nil
+        )
+
+        XCTAssertEqual(product.getIngredients(), ["Tomatoes", "Water", "Sugar"])
+    }
+
+    func testProductAllergensPreferApiFieldsAndCleanLanguagePrefixes() throws {
+        let product = try decodeProduct(
+            ingredients: "Tomatoes, Water.",
+            allergens: "en:milk",
+            allergensFromIngredients: "en:soy"
+        )
+
+        XCTAssertEqual(product.getAllergens(), "milk, soy")
+    }
+
+    func testProductAllergensFallbackToContainsTextFromIngredients() throws {
+        let product = try decodeProduct(
+            ingredients: "Tomatoes, Water. Contains: en:Milk, Soy.",
+            allergens: nil,
+            allergensFromIngredients: nil
+        )
+
+        XCTAssertEqual(product.getAllergens(), "Milk, Soy")
+    }
+
+    func testProductAllergensReturnNAWhenNoAllergenDataExists() throws {
+        let product = try decodeProduct(
+            ingredients: "Tomatoes, Water.",
+            allergens: nil,
+            allergensFromIngredients: nil
+        )
+
+        XCTAssertEqual(product.getAllergens(), ScannerViewController.noIngredientsText)
+    }
+
+    func testProductSmallestImageUsesThumbBeforeSmallAndDisplay() throws {
+        let product = try decodeProduct(
+            ingredients: "Tomatoes",
+            allergens: nil,
+            allergensFromIngredients: nil,
+            selectedImages: """
+            "selected_images": {
+              "front": {
+                "display": { "en": "https://example.com/display.png" },
+                "small": { "en": "https://example.com/small.png" },
+                "thumb": { "en": "https://example.com/thumb.png" }
+              }
+            },
+            """
+        )
+
+        XCTAssertEqual(product.getSmallestImage(), "https://example.com/thumb.png")
     }
 
     func testCustomList() {
@@ -84,6 +146,45 @@ class SmartShopperTests: XCTestCase {
         bannedIngredient.ofFilter = Filter(context: PersistenceHelper.context)
 
         XCTAssertFalse(bannedIngredient.ofFilter == nil)
+    }
+
+    private func decodeProduct(
+        ingredients: String,
+        allergens: String?,
+        allergensFromIngredients: String?,
+        selectedImages: String = ""
+    ) throws -> Product {
+        let optionalFields = [
+            jsonField("allergens", allergens),
+            jsonField("allergens_from_ingredients", allergensFromIngredients)
+        ]
+        .compactMap { $0 }
+        .joined(separator: ",\n")
+
+        let optionalFieldsWithComma = optionalFields.isEmpty ? "" : "\(optionalFields),"
+        let json = """
+        {
+          "product_name": "Test Food",
+          "ingredients_text": "\(ingredients)",
+          "serving_size": "1 cup",
+          \(optionalFieldsWithComma)
+          \(selectedImages)
+          "nutriments": {
+            "fat": 1.0,
+            "sugars": 2.0,
+            "proteins": 3.0
+          }
+        }
+        """
+
+        return try decoder.decode(Product.self, from: Data(json.utf8))
+    }
+
+    private func jsonField(_ key: String, _ value: String?) -> String? {
+        guard let value = value else {
+            return nil
+        }
+        return "\"\(key)\": \"\(value)\""
     }
 
 }

@@ -15,8 +15,8 @@ class SmartShopperUITests: XCTestCase {
         // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
 
-        // In UI tests it’s important to set the initial state - such as interface orientation
-        //      - required for your tests before they run. The setUp method is a good place to do this.
+        // In UI tests it is important to set the initial state, such as interface orientation,
+        // before the tests run. The setUp method is a good place to do this.
     }
 
     override func tearDownWithError() throws {
@@ -24,12 +24,10 @@ class SmartShopperUITests: XCTestCase {
     }
 
     func testExample() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
         app.launch()
 
-        // Use recording to get started writing UI tests.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
     }
 
     func testLaunchPerformance() throws {
@@ -42,41 +40,34 @@ class SmartShopperUITests: XCTestCase {
     }
 
     func testCustomListNavButton() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launch()
 
         let addListButton = app.navigationBars.buttons["Add List"]
         XCTAssert(addListButton.exists)
-
-        // app.launch()
-        // Use recording to get started writing UI tests.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
     }
 
     func testAddListButton() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
         app.launch()
-        // let tabButton = app.tabButton.buttons["Custom List"]
-        // XCTAssert(tabButton.exists)
-        // Use recording to get started writing UI tests.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
     }
 
     func testEditFilterButton() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launch()
+
         let editFilterButton = app.buttons["EditFilter"]
         XCTAssert(editFilterButton.exists)
     }
 
     func testDeleteFilterButton() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launch()
+
         let deleteFilterButton = app.buttons["DeleteFilter"]
         XCTAssert(deleteFilterButton.exists)
     }
-
-    // 1 minute
 
 }
