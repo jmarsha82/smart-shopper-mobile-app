@@ -1,0 +1,159 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORKSPACE: smartShopper.xcworkspace
+  SCHEME: smartShopper
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Xcode project metadata
+        run: |
+          if [ ! -f "smartShopper.xcodeproj/project.pbxproj" ]; then
+            echo "::error file=smartShopper.xcodeproj/project.pbxproj::The Xcode project file is missing. Commit this file so xcodebuild can build the workspace."
+            exit 1
+          fi
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install CocoaPods dependencies
+        run: pod install
+
+      - name: Select iOS Simulator
+        id: simulator
+        run: |
+          DESTINATION="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone 16|iPhone 15|iPhone 14|iPhone 13/ { gsub(/^[ \t]+|[ \t]+$/, "", $1); print "platform=iOS Simulator,name="$1; exit }')"
+          if [ -z "$DESTINATION" ]; then
+            DESTINATION="platform=iOS Simulator,name=iPhone 16"
+          fi
+          echo "destination=$DESTINATION" >> "$GITHUB_OUTPUT"
+          echo "Using destination: $DESTINATION"
+
+      - name: Run unit tests with coverage
+        run: |
+          xcodebuild test \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -destination "${{ steps.simulator.outputs.destination }}" \
+            -only-testing:smartShopperTests \
+            -enableCodeCoverage YES \
+            -resultBundlePath TestResults.xcresult
+
+      - name: Export coverage report
+        if: always()
+        run: |
+          if [ -d "TestResults.xcresult" ]; then
+            xcrun xccov view --report TestResults.xcresult > coverage.txt
+            cat coverage.txt
+          fi
+
+      - name: Upload test result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: |
+            TestResults.xcresult
+            coverage.txt
+          if-no-files-found: ignore
+
+  code-scanning-quality:
+    name: Code Scanning / Quality
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run SwiftLint
+        run: |
+          if [ -x "Pods/SwiftLint/swiftlint" ]; then
+            Pods/SwiftLint/swiftlint --reporter github-actions
+          elif command -v swiftlint >/dev/null 2>&1; then
+            swiftlint --reporter github-actions
+          else
+            brew install swiftlint
+            swiftlint --reporter github-actions
+          fi
+
+  code-scanning-security:
+    name: Code Scanning / Security
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Xcode project metadata
+        run: |
+          if [ ! -f "smartShopper.xcodeproj/project.pbxproj" ]; then
+            echo "::error file=smartShopper.xcodeproj/project.pbxproj::The Xcode project file is missing. Commit this file so CodeQL can build and analyze Swift."
+            exit 1
+          fi
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          queries: security-extended,security-and-quality
+
+      - name: Install CocoaPods dependencies
+        run: pod install
+
+      - name: Build for CodeQL analysis
+        run: |
+          xcodebuild build \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:swift"
+
+  dependency-review:
+    name: Code Scanning / Security / Dependency Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: moderate

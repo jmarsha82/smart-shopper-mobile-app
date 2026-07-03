@@ -1,177 +1,281 @@
-# Smart Shopper Mobile Application
+# Smart Shopper Mobile App
 
-# Group 5 Final App Review
+Smart Shopper is an iOS class project for scanning packaged food barcodes, looking up nutrition data from Open Food Facts, and helping shoppers decide whether a product matches their dietary filters. The app stores user data locally with Core Data, so grocery lists, scan history, ingredient history, and custom filters stay on the device instead of requiring an account or remote user database.
 
-Please use the `smartShopper.xcworkspace` to open the project. You might have to run `pod install` in your root dir. The app requirest cocoa pods.
+The repository is a UIKit storyboard app written in Swift. It uses CocoaPods for barcode scanning, table helpers, charting, and SwiftLint.
 
-In this project we focused on writing clean, well documented code that could meet product quality. We have given you demo data (please ignore the `/TODO` they're there to remove the demo data during app submission), you're free to scan more food on your own, but it will require an iPhone.
+![Food scan result](img/app/pregoFoodScann.png)
 
-The app works on iPhones and iPad in vertical or horizontal views. Throughout the document, the screenshots are varied between `Light Mode` and `Dark Mode` to display the view working under different conditions.
+## What This App Does
 
-## Novelty/Creativity of App Concept
+Smart Shopper is built around a simple grocery-store workflow:
 
-Having a user account for any and everything is becoming a very annoying problem; not everyone wants their personal data to be shared with internet giants such as Google or Facebook. Not everyone wants to have a password and username for every app on their phone. This app was designed to keep the users' data on their devices safe and secure. The app is only dependent on an API which is free and improving everyday, so without even updating the app, it will be improved just because the database is being updated regularly with more food and more information.
+- Scan a food barcode with the camera.
+- Fetch product information from the Open Food Facts API.
+- Show the product name, ingredients, allergens, nutrition values, and product image when available.
+- Save scanned foods locally so a user can revisit previous products.
+- Let users build custom grocery lists from scanned products.
+- Let users create ingredient filters for allergies, dietary restrictions, sugar limits, and other personal shopping rules.
+- Let users add ingredients to filters from scan results or ingredient history.
+- Highlight banned ingredients when a scanned product includes something the user wants to avoid.
 
-The user is able to scan foods and see their nutritional information. Additionally, users are allowed to add filters helping them make shopping decisions must faster. As you can see in the product information below, both have caution symbols for added sugars, one of the `Filters` a user can add to quickly view key ingredients.
+The original README and screenshots indicate this was a school assignment, specifically a final mobile app review. That context is preserved here because it explains the demo data, project structure, and design notes.
 
-|         Prego (Dark Mode)         |       Noodles (Light Mode)       |
-| :-------------------------------: | :------------------------------: |
-| ![](./img/app/pregoFoodScann.png) | ![](img/app/noodlesFoodScan.png) |
+## Screenshots
 
-We also saved scanned information giving the user the freedom to view their scanned item history and nutritional information about their food. This allows the user to see the history of the food they have scanned and gives them the ability to directly add any item to a grocery list.
+| Product scanning | Scan history |
+| --- | --- |
+| ![Prego product scan](img/app/pregoFoodScann.png) | ![Scan history dark mode](img/app/scanHistoryDarkMode.png) |
 
-|                Food Scan history (Dark Mode)                 |                 Food Scan history (Light Mode)                  |               User Adding food to customList (Light Mode)               |            Grocery list (Light Mode)             |
-| :----------------------------------------------------------: | :-------------------------------------------------------------: | :---------------------------------------------------------------------: | :----------------------------------------------: |
-| ![Scan History Dark Mode](./img/app/scanHistoryDarkMode.png) | ![Scan History Light Mode](img/app/scannedHistoryLightMode.png) | ![Adding Food to custom List](img/app/addingToCusomList(LightMode).png) | ![GroceryList](img/app/customList(DarkMode).png) |
+| Grocery list flow | Ingredient filters |
+| --- | --- |
+| ![Adding scanned food to a custom list](img/app/addingToCusomList(LightMode).png) | ![Adding ingredient to a filter](img/app/ingredientHistoryBanningIngredient.png) |
 
-Similar to how a user is able to add any food they scan to a `Custom List` (an example shown above as a `Grocery list`), the user can easily add ingredients to filters, either from a `scanned food` or through the `Ingredient History`.
+| Custom filter alert | Accessibility review |
+| --- | --- |
+| ![Custom alert to add a filter](img/app/customAlertToAddTOFilter.png) | ![Accessibility notes](img/accessibility.png) |
 
-|                Adding Ingredient to filter form History (Light Mode)                |               Adding Ingredient from Scanned Food (Light Mode)               |     Custom Alert Box To allow user to add filter  (Light Mode)      |
-| :---------------------------------------------------------------------------------: | :--------------------------------------------------------------------------: | :-----------------------------------------------------------------: |
-| ![Adding Ingredient from History](./img/app/ingredientHistoryBanningIngredient.png) | ![Adding Ingredient from Scanned Food](img/app/scannedFoodBanIngredient.png) | ![Adding Food to custom List](img/app/customAlertToAddTOFilter.png) |
+## Repository Layout
 
-Many actions such as looking up food information and downloading pictures are done locally on the devices using the `DispatchQueue`, leaving the UI smooth and free of lag.
+```text
+smartShopper/
+  APIManager.swift                         Open Food Facts API client
+  Utils.swift                              String and numeric helpers
+  AppDelegate.swift / SceneDelegate.swift  UIKit app lifecycle
+  Models/                                  Codable API response models
+  Persistence/                             Core Data stack and entities
+  UI/                                      Storyboards, controllers, cells, alerts, UI helpers
 
-## Utility
+smartShopperTests/                         XCTest unit tests
+smartShopperUITests/                       XCUITest launch/UI smoke tests
+img/                                      README and app screenshots
+Pods/                                     Checked-in CocoaPods dependencies
+.github/workflows/ci.yml                  GitHub Actions CI and code scanning
+.github/dependabot.yml                    Dependabot updates for GitHub Actions
+SECURITY.md                               Vulnerability reporting policy
+```
 
-Everything the user does is persisted in `Core Data`. This way, all of the user's personal information is safe on their device. There is no barrier to entry - the user does not have to make any accounts; they simply have to download the app and scan any food. This app is fantastic for people with dietary restrictions and/or allergies, since they can scan a food they would like to try and see if it has ingredients they cannot consume.
+## Main App Components
 
-One good point about the app is that it is very low maintenance on the developer's side. It is also not dependent on the management of user databases. Almost everything the app can do is delivered and done locally on the phone.
+`APIManager` builds Open Food Facts product URLs and performs barcode lookups against `https://us.openfoodfacts.org/api/v0/product/<barcode>.json`.
 
-## Optimization
+`Product` and `APIResult` decode API responses. `Product` also contains display helpers for ingredients, allergens, and the smallest available product image.
 
-We tried our best to use dispatch queue where ever necessary to create a lag free smooth experience. Care was taken with the realization that as the user scans more food and uses the app for a long time the move processing the app will have to do so we have tried to cleanly use the dispatch queue where ever it makes sense. Some places that come to mind are the `APIManger` and `download` found in `UIUtils` under the extension of `UIImageView`.
+`PersistenceHelper` owns the Core Data container and convenience fetch/save methods for custom lists, filters, and scanned foods.
 
-## Swifty Code
+`ScannerViewController` is the main scan-history screen. It starts barcode scanning, calls `APIManager`, persists scanned foods, and navigates to product results.
 
-For the past two code review we have received full credit with no feedback so we assume our code is clean and written to the acceptable standards. The code is organized into different groups based on feature. We did our best to follow `swiftlint` standards, insure all views have no warning and error free constraints.  The only warnings we have are from the `cocapods` we have implemented.
+`ScannerResultsViewController`, ingredient-history controllers, and custom-list controllers present the shopping workflows.
 
-### Groups
+## Dependencies
 
-|                                                  Models                                                   |                                    UI                                    |                                                  Persistence                                                   |
-| :-------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------: |
-| Location where the json information is stored after a `fetch` `(GET)` on the database using a barcode | This is where all the `controllers`, `storyboards` and `UIUtilities` are. | This is where all CoreData objects including `PersistenceHelper` allow the user to access core data with ease. |
+The app uses CocoaPods. Open and build the workspace, not the project file:
 
-There're some outstanding files such as `Utils` which are global methods for the project and `APIManager` which allows anyone to make `fetches` `(GET)`.
-## Framework Usage
+```bash
+open smartShopper.xcworkspace
+```
 
-We use shared images, colors, custom storyboards to create a clean user experience. This can be viewed under `Assets.xcassets`.
-View the ```UIUtils``` or ```Utils``` files for more reusable code.
-`APIManager` and `PersistenceHelper` are singletons to allow the user and developer to access critical information they need.
+Pods used by the app:
 
-## Error-free
+- `BarcodeScanner` for camera barcode scanning.
+- `TableKit` for table-view structure.
+- `SwiftLint` for Swift style checks.
+- `PieCharts` for chart UI.
 
-After E2E and user testing we believe we have produced an error free mobile app. We left demo data in there for your testing, so please don't mark off for the ```TODO:``` they're just there to remind me to remove them before submitting the app to the app store. We completed several end to end tests runs of our app throughout its development and implemented fixes based off user feedback from external user testing.
+## Required Local Setup
 
-## User Experience
+1. Install Xcode on macOS.
+2. Install CocoaPods if needed:
 
-The app makes sure each view uses the similar gestures to make sure if the user does not action in one view it will be the same for another. The app has a minimalist action set to insure users are not buried under views or overwhelmed by actions.
+```bash
+sudo gem install cocoapods
+```
 
-## IOS Feel
-*1. Content Prioritization*
+3. Install or refresh pods:
 
-- Following the ideal of less is more. We reuse icons to quickly teach the user of what they mean and do no try to overload the user by blasting them with information.
+```bash
+pod install
+```
 
-*2. Make Navigation Intuitive*
+4. Open the workspace:
 
-- All view use a `pushViewController` to make sure the user muscle memory on every different view is the same. Also nothing is berried more then at most 2 views on the stack.
+```bash
+open smartShopper.xcworkspace
+```
 
-*3. Touchscreen Target Sizes*
+## Build Commands
 
-- We tried to make sure no matter in what view, landscape or portrait the user can read all information quickly and easily.
+Build the app for an iOS Simulator:
 
-*4. Hand Position Controls*
+```bash
+xcodebuild build \
+  -workspace smartShopper.xcworkspace \
+  -scheme smartShopper \
+  -sdk iphonesimulator \
+  CODE_SIGNING_ALLOWED=NO
+```
 
-- The `consistency` of using the `pushViewControllers` and having buttons at the same location for every `navigation` view we ensure the user can navigate the app using muscle memory.
+Build from Xcode:
 
-*5. Minimize Data Input*
+1. Open `smartShopper.xcworkspace`.
+2. Select the `smartShopper` scheme.
+3. Select an iPhone or iPad simulator.
+4. Press `Cmd+B`.
 
-- In reality the only data inputs the user has is either scanning food or coming up with filters/list names. Other then that adding ingredients to filters or food to lists is done for the user by a simple few taps.
-## Consistency
+## Launch Commands
 
-Using global extensions and a unified color scheme we were able to create one cohesive app. All tables and table actions
-follow the same actions so once the user does one they know they can reproduce the same action in another view. One example is the ability to ban ingredients by swiping right in the ```ingredients history``` and in food ```ingredients``` list after a scan.
-This also applies for deleting items from a list.
+Launch from Xcode:
 
-|                  Ingredient History                   |            Scanned ingredient             |
-| :---------------------------------------------------: | :---------------------------------------: |
-| ![](./img/app/ingredientHistoryBanningIngredient.png) | ![](img/app/scannedFoodBanIngredient.png) |
+1. Open `smartShopper.xcworkspace`.
+2. Select the `smartShopper` scheme.
+3. Select a simulator or a physical iPhone.
+4. Press `Cmd+R`.
 
-## User Interface
+Launch from the command line by building and running tests on a simulator:
 
-We created a unified color scheme, which is color blind friendly (this is true, we picked our colors during `Checkpoint 5: Making apps for Everyone` ), and not to flashy.
+```bash
+xcodebuild test \
+  -workspace smartShopper.xcworkspace \
+  -scheme smartShopper \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -only-testing:smartShopperTests
+```
 
-## Accessability
+Barcode scanning requires a camera, so real scanning is best tested on a physical iPhone. The repository also contains demo data paths in the scanner controller for classroom review.
 
-This covers it.
+## Unit Tests
 
-![](img/accessibility.png)
+The unit tests live in `smartShopperTests/smartShopperTests.swift`.
 
-## Communication and Links
-![Discord Icon](img/discord.jpg)
-![Trello Icon](img/trello-logo-blue.png)
-![NinjaMock Icon](img/ninjamockcom.jpg)
-- Will will be using Discord for Team Communication and Paired Programming Sessions
-     * Team tagups are Tuesdays at 7pm and Saturday at 4pm
-     * Pair programming session between developers and testers can be scheduled outside of these hours using Discord
-- Work tracking will be done using our [Trello Board](https://trello.com/b/twaSIpBf/mobile-app)
-- Mocking will be done using our [NinjaMock account](https://ninjamock.com/Designer/Workplace/143346418/Page1)
+Current unit coverage focuses on behavior that can run without network access or a physical camera:
 
-## [UX Design Principles](http://uxbert.com/10-mobile-ux-design-principles/#.YClryHlMEuU)
-**Principles should be followed whenever possible while Mocking.  Please use link for more detail**
+- Open Food Facts barcode URL construction.
+- Numeric percentage and rounding utilities.
+- String cleanup helpers.
+- Product ingredient parsing.
+- Product allergen parsing, including API-provided allergen fields and `Contains:` fallback text.
+- Product image selection priority.
+- Core Data custom-list and filter relationships.
 
-*1. Content Prioritization*
+Run unit tests locally:
 
-*2. Make Navigation Intuitive*
+```bash
+xcodebuild test \
+  -workspace smartShopper.xcworkspace \
+  -scheme smartShopper \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -only-testing:smartShopperTests \
+  -enableCodeCoverage YES \
+  -resultBundlePath TestResults.xcresult
+```
 
-*3. Touchscreen Target Sizes*
+View coverage after the test run:
 
-*4. Provide User Control*
+```bash
+xcrun xccov view --report TestResults.xcresult
+```
 
-*5. Legible Text Content*
+The UI tests live in `smartShopperUITests/smartShopperUITests.swift`. They are smoke tests for app launch and selected controls. The CI workflow currently runs the unit test target because it is more stable for pull requests and does not require camera permissions.
 
-*6. Make Interface Elements Clearly Visible*
+## Code Improvements Made
 
-*7. Hand Position Controls*
+The allergen parsing helper in `Product.getAllergens()` was corrected. It now:
 
-*8. Minimize Data Input*
+- Cleans `en:` language prefixes.
+- Combines `allergens` and `allergens_from_ingredients` with a readable separator.
+- Falls back to the `Contains:` section in the ingredient text.
+- Handles `Contains:` case-insensitively.
+- Returns `N/A` when no allergen data exists.
 
-*9. Create a Seamless Experience*
+The placeholder XCTest methods were replaced with behavior-focused unit tests. The UI smoke tests now launch the app before asserting app state or controls.
 
+The `.gitignore` file no longer ignores `smartShopper.xcodeproj/project.pbxproj`. This file is required for Xcode and GitHub Actions to build the workspace. The current checkout does not include that file, so it should be restored from the original Xcode project and committed.
 
-## Project Features
-### Core
-- **Barcode Scanning**
-- **Ingredient Filters**
-     * Sugar Limitations
-	 * Allergies
-	 * Dietary Restrictions
-	 * Custom Addition
-- **Custom Lists** (*Groceries*)
-### Secondary Features
-- **Banned Food List**
-- **Ingredient History**
-- **Food Scanned History**
-### R&D Features
-- **Ingredient Information Lookup**
-- **Add iCloud Sync of users information**
-- **Food Grading System**
-- **Beauty Product Barcode Scanning**
-	* Beauty Ingredients Look Up
-- **Suggestion for Healthier Alternatives**
-- **Filter Suggestions**
-- **Food scanning without barcode**
+## GitHub Actions Pipeline
 
-### Development Notes
+The CI workflow is defined in `.github/workflows/ci.yml`.
 
-**Since we're using pods please open the project using `smartShopper.xcworkspace` to open the project for xcode**
+It runs on:
 
+- Pushes to `main`.
+- Pushes to `dev`.
+- Pull requests targeting `main`.
+- Pull requests targeting `dev`.
+- Manual `workflow_dispatch` runs.
 
-### Acknowledgement
+### Unit Tests
 
-API Used: [Open Food Facts](https://world.openfoodfacts.org/data)
+The `Unit Tests` job runs on `macos-latest` because this is an iOS app. It:
 
-#### Pods Used
+- Checks out the repository.
+- Verifies that `smartShopper.xcodeproj/project.pbxproj` exists.
+- Shows the Xcode version.
+- Runs `pod install`.
+- Selects an available iPhone simulator.
+- Runs the `smartShopperTests` target with code coverage enabled.
+- Uploads the `.xcresult` bundle and `coverage.txt` as workflow artifacts.
 
-- [BarcodeScanner](https://github.com/hyperoslo/BarcodeScanner)
-- [SwiftLint](https://github.com/realm/SwiftLint)
+### Code Scanning: Quality
+
+The `Code Scanning / Quality` job runs SwiftLint. It uses the checked-in CocoaPods SwiftLint binary when available, falls back to an installed `swiftlint`, and installs SwiftLint with Homebrew as a final fallback.
+
+### Code Scanning: Security
+
+The `Code Scanning / Security` job runs GitHub CodeQL for Swift with `security-extended` and `security-and-quality` queries. GitHub documents Swift as a supported CodeQL language, and CodeQL results appear as code scanning alerts when code scanning is available for the repository.
+
+The `Code Scanning / Security / Dependency Review` job runs on pull requests and uses GitHub's dependency review action. It fails pull requests that introduce vulnerable dependencies at `moderate` severity or higher.
+
+### Dependency Automation
+
+Dependabot is configured in `.github/dependabot.yml` for GitHub Actions updates. CocoaPods version updates are not configured because GitHub's Dependabot package-ecosystem list does not currently expose a CocoaPods ecosystem entry in the documented `dependabot.yml` options. CocoaPods dependencies should still be reviewed manually through `Podfile` and `Podfile.lock`.
+
+## GitHub Security Settings To Enable
+
+For best results in GitHub, enable these repository settings:
+
+- Dependency graph.
+- Dependabot alerts.
+- Dependabot security updates.
+- Code scanning.
+- Secret scanning and push protection if the repository plan supports them.
+- Private vulnerability reporting/security advisories.
+
+Public repositories on GitHub.com can use CodeQL code scanning. Private repositories may require GitHub Code Security or GitHub Advanced Security depending on the account and organization settings.
+
+## Known Repository Issue
+
+`smartShopper.xcodeproj/project.pbxproj` is missing from this checkout. The workflow now fails early with a clear message when that happens, but the file must be restored and committed before Xcode or GitHub Actions can build the app from a fresh clone.
+
+This is not optional project clutter. It is the main Xcode project definition that tells Xcode which source files, targets, build phases, schemes, resources, and test bundles belong to the app.
+
+## API
+
+Product data comes from Open Food Facts:
+
+- API/data site: https://world.openfoodfacts.org/data
+- Product endpoint shape: `https://us.openfoodfacts.org/api/v0/product/<barcode>.json`
+
+## Original Class Project Notes
+
+This app was built as a group mobile-app assignment. The original project emphasized:
+
+- No required user accounts.
+- Local-only user data through Core Data.
+- Accessibility and color-aware UI choices.
+- Consistent navigation through pushed view controllers.
+- Minimal data entry for shoppers.
+- Landscape and portrait support on iPhone and iPad.
+- Smooth UI work by using background queues for API and image work.
+
+The repo also includes original communication/mockup references:
+
+- Trello board: https://trello.com/b/twaSIpBf/mobile-app
+- NinjaMock workspace: https://ninjamock.com/Designer/Workplace/143346418/Page1
+
+## Acknowledgements
+
+- Open Food Facts for the product database.
+- BarcodeScanner for barcode capture.
+- TableKit for table helpers.
+- SwiftLint for style checks.
+- PieCharts for chart UI.
